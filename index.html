@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SmallEnginePro">
+    <title>SmallEnginePro – Mobile Service & Diagnostics</title>
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+
+        /* Smooth transition between views and steps */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.2s ease-out forwards;
+        }
+
+        /* Clean print & PDF styling so only the light customer report prints */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #app-root {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #report-card {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- Top Bar (hidden on print) -->
+    <header class="no-print sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+        <div class="max-w-[540px] mx-auto flex items-center justify-between gap-2">
+            <button onclick="app.goHome()" class="flex items-center gap-2.5 text-left group">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold shadow-lg shadow-amber-500/20 group-active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="font-extrabold text-sm leading-tight text-white">My Jobs</div>
+                    <div id="offline-status" class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        <span>Offline-ready</span>
+                    </div>
+                </div>
+            </button>
+
+            <button onclick="app.openNewJob()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-md shadow-amber-500/20 transition flex items-center gap-1">
+                <span class="text-sm leading-none">+</span>
+                <span>New Job</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main mobile-centered container -->
+    <main id="app-root" class="flex-1 w-full max-w-[540px] mx-auto px-4 py-5 pb-24">
+        <!-- Rendered dynamically by JavaScript -->
+    </main>
+
+    <!-- Toast notification -->
+    <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+        <div class="bg-slate-800 text-white border border-slate-700 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-sm font-semibold whitespace-nowrap">
+            <span id="toast-icon" class="text-emerald-400">✓</span>
+            <span id="toast-msg">Saved!</span>
+        </div>
+    </div>
+
+    <!-- Delete confirmation modal -->
+    <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-slide-in">
+            <h3 class="text-lg font-bold text-white mb-2">Delete work order?</h3>
+            <p id="confirm-text" class="text-sm text-slate-400 mb-6">Are you sure you want to delete this job? This cannot be undone.</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="app.closeConfirm()" class="py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">
+                    Cancel
+                </button>
+                <button id="confirm-yes-btn" class="py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. MODEL-SPECIFIC "GOTCHA" RULES (Distilled from 1,400+ repair videos)
+         *    Shown ONLY when machine/engine model + active diagnostic track match!
+         * =========================================================================
+         */
+        const GOTCHA_RULES = [
+            {
+                id: "briggs_autochoke",
+                keywords: ["briggs", "b&s"],
+                tracks: ["Fuel Track", "Triage: Quick Check"],
+                title: "Briggs Auto-Choke: Check the muffler!",
+                text: "The auto-choke relies on exhaust heat to open. A loose muffler or blown exhaust gasket stops the thermostat from heating up, keeping the choke stuck closed."
+            },
+            {
+                id: "briggs_intek",
+                keywords: ["intek", "intec", "intech"],
+                tracks: ["Compression Track", "Electric Start & Solenoid", "Locked Engine"],
+                title: "Briggs Intek: Valve Lash & Compression Release",
+                text: "Set valve lash to .005\" (0.13 mm) first. If the starter still hits a wall on the compression stroke with a good battery, the camshaft compression release counterweight has snapped off — replace with an OEM camshaft."
+            },
+            {
+                id: "plastic_carb",
+                keywords: ["625e", "550e", "500e", "briggs", "toro", "plastic carb"],
+                tracks: ["Fuel Track"],
+                title: "Plastic Carb: Emulsion Tube & Seal Order",
+                text: "Clear the tiny brass emulsion tube orifices thoroughly (brake cleaner + torch tip cleaner / .020\" micro bit). On reassembly: O-ring goes INSIDE, white keeper goes OUTSIDE."
+            },
+            {
+                id: "nikki_carb",
+                keywords: ["nikki", "john deere", "v-twin"],
+                tracks: ["Fuel Track", "Flooded Track"],
+                title: "Nikki Carburetor: Known Flooding Weakness",
+                text: "Nikki carbs are notoriously prone to persistent flooding and surging even after cleaning. Swapping to a Walbro-style replacement carb is often faster and more reliable."
+            },
+            {
+                id: "ariens_bolt",
+                keywords: ["ariens"],
+                tracks: ["Fuel Track"],
+                title: "Ariens Snowblower: Hidden 10mm Carb Bolt",
+                text: "Watch for the hidden 10mm bolt behind the removable side panel when pulling the carburetor. Also check carb-to-engine gaskets closely for lean popping/backfiring."
+            },
+            {
+                id: "kohler_courage",
+                keywords: ["courage", "kohler"],
+                tracks: ["Compression Track"],
+                title: "Kohler Courage: Valve Cover RTV Seal",
+                text: "Clean the mating surface completely free of oil, apply RTV silicone (Ultra Black/Gray), and let it tack/set for 15–20 minutes BEFORE final bolt torque."
+            },
+            {
+                id: "stihl_4mix",
+                keywords: ["fs90", "fs91", "fs100", "fs110", "fs130", "br600", "hl100", "4-mix", "4mix"],
+                tracks: ["Locked Engine", "Compression Track", "Fuel Track", "Triage: Quick Check"],
+                title: "Stihl 4-MIX: Requires Mixed Fuel Despite Valves!",
+                text: "4-MIX engines have valves but are lubricated by 50:1 mixed fuel. Straight gas seizes the connecting rod/wrist pin. If hard to pull, also check valve lash."
+            },
+            {
+                id: "spark_arrestor_2t",
+                keywords: ["stihl", "husqvarna", "echo", "kawasaki", "jonsered", "trimmer", "chainsaw", "blower"],
+                tracks: ["Exhaust & Crankcase (2T)", "Fuel Track"],
+                title: "2-Stroke: Check Spark Arrestor BEFORE the Carb!",
+                text: "The #1 cause of 2-strokes that bog and won't rev up. Pull the muffler spark arrestor screen and burn off carbon buildup cherry-red with a propane torch."
+            },
+            {
+                id: "autotune_mtronic",
+                keywords: ["462", "562", "550", "m-tronic", "mtronic", "autotune"],
+                tracks: ["Fuel Track", "Ignition Track"],
+                title: "Electronic Carb (M-Tronic / AutoTune)",
+                text: "Check for a pulled controller wire at the cylinder head and test the fuel solenoid. Reset calibration: start on choke/triangle, idle 30 sec, then hold full throttle 15–20 sec."
+            },
+            {
+                id: "generator_tips",
+                keywords: ["generator", "predator", "champion", "ryobi", "firman", "honda eu"],
+                tracks: ["Electric Start & Solenoid", "Ignition Track", "Triage: Quick Check"],
+                title: "Generator: CO Sensor & Residual Magnetism",
+                text: "Shuts off abruptly without sputtering? Suspect a faulty CO sensor or low-oil switch. No electrical output? 'Flash' the field by spinning a corded drill chuck backwards while plugged in."
+            },
+            {
+                id: "toro_powermax",
+                keywords: ["power max", "powermax"],
+                tracks: ["Drive & Chassis"],
+                title: "Toro Power Max: Broken Drive Rod",
+                text: "Common no-drive failure: the tension rod controlling the friction plate snaps. Replace with Toro kit #1441620 (rod + mounting brackets) and align the bolt shoulder in the bracket slot."
+            },
+            {
+                id: "kawasaki_stator",
+                keywords: ["kawasaki", "fr691", "fx730", "fx850"],
+                tracks: ["Electric Start & Solenoid"],
+                title: "Kawasaki: Melted Stator/Regulator Plug",
+                text: "If the battery isn't charging, inspect the connector between the stator and regulator. It frequently melts — cut out the melted plug and solder/heat-shrink directly."
+            },
+            {
+                id: "snowblower_airfilter",
+                keywords: ["snowblower", "ariens", "toro", "craftsman"],
+                tracks: ["Fuel Track", "Compression Track"],
+                title: "Snowblower: Intentionally No Paper Air Filter",
+                text: "Never install an aftermarket paper air filter on a snowblower — moisture will freeze and choke the engine. Check under the shroud for mouse nests instead."
+            }
+        ];
+
+        /**
+         * =========================================================================
+         * 2. PROTOCOL TEMPLATES (Standard Service 4T/2T & Guided Diagnostic Funnel)
+         * =========================================================================
+         */
+        const SERVICE_PROTOCOLS = {
+            "4-stroke": [
+                { code: "S1", track: "Standard Service 4T", title: "Oil Change", desc: "Warm up (if possible), drain/evacuate old oil, and refill to spec (5W-30 winter / 10W-30 or SAE 30 summer).", placeholder: "e.g. 20 oz 10W-30" },
+                { code: "S2", track: "Standard Service 4T", title: "Spark Plug", desc: "Inspect or replace with name-brand plug (NGK/Champion) and verify electrode gap.", placeholder: "e.g. NGK BPR6ES, .030\"" },
+                { code: "S3", track: "Standard Service 4T", title: "Air Filter", desc: "Clean air box, replace paper filter or wash & lightly oil foam pre-filter (not on snowblowers).", placeholder: "e.g. Replaced / Cleaned" },
+                { code: "S4", track: "Standard Service 4T", title: "Fuel System", desc: "Inspect fuel lines, replace inline filter (arrow toward carb), and drain any water from carb bowl.", placeholder: "e.g. OK / Filter replaced" },
+                { code: "S5", track: "Standard Service 4T", title: "Belt Inspection", desc: "Inspect drive and deck belts for cracks, glazing, fraying, and proper tension.", placeholder: "e.g. OK / Glazed, recommend replace" },
+                { code: "S6", track: "Standard Service 4T", title: "Grease Zerks & Shafts", desc: "Grease all zerks on spindles, axles, and linkages (white lithium grease on snowblower shafts).", placeholder: "e.g. 4 zerks greased" },
+                { code: "S7", track: "Standard Service 4T", title: "Tire Pressure Check", desc: "Check and equalize tire PSI on all wheels for level cutting and even traction.", placeholder: "e.g. Front 14 PSI / Rear 12 PSI" },
+                { code: "S8", track: "Standard Service 4T", title: "Blades / Auger Hardware", desc: "Sharpen (30°) & balance mower blades / inspect snowblower shear pins and skid shoes.", placeholder: "e.g. Blades sharpened & balanced" },
+                { code: "S9", track: "Standard Service 4T", title: "Controls & Safety", desc: "Lube cables, test operator presence bail, seat switch, and drive engagement.", placeholder: "e.g. OK / Cables lubed" },
+                { code: "S10", track: "Final Check", title: "Test Run & Handover", desc: "Warm up to operating temp, verify smooth idle, full throttle, and instant shutoff.", placeholder: "e.g. Runs smooth, no leaks" }
+            ],
+            "2-stroke": [
+                { code: "S1", track: "Standard Service 2T", title: "Exhaust Port & Spark Arrestor", desc: "Pull and torch-clean spark arrestor screen; visually inspect piston skirt through exhaust port.", placeholder: "e.g. Piston clean, screen cleared" },
+                { code: "S2", track: "Standard Service 2T", title: "Spark Plug", desc: "Inspect or replace with name-brand plug (NGK/Champion) and verify gap.", placeholder: "e.g. BPMR7A, .020\"" },
+                { code: "S3", track: "Standard Service 2T", title: "Air Filter & Cooling Fins", desc: "Clean/replace air filter and blow out cylinder cooling fins.", placeholder: "e.g. Cleaned & blown out" },
+                { code: "S4", track: "Standard Service 2T", title: "Fuel Filter, Lines & Primer", desc: "Replace in-tank fuel filter, inspect fuel lines, tank vent, and primer bulb.", placeholder: "e.g. Fuel filter replaced" },
+                { code: "S5", track: "Standard Service 2T", title: "Drive & Safety", desc: "Grease clutch drum needle bearing, inspect bar/chain or trimmer head, test chain brake.", placeholder: "e.g. Greased, chain brake OK" },
+                { code: "S6", track: "Final Check", title: "Test Run & Handover", desc: "Cold start, warm up, snappy throttle response, and kill switch test.", placeholder: "e.g. Crisp throttle response" }
+            ]
+        };
+
+        /**
+         * Builds the dynamic step list for "Troubleshooting" based on
+         * the mechanic's selections in the funnel (job.decisions).
+         */
+        function buildFunnelSteps(job) {
+            const d = job.decisions || {};
+            const is4T = job.stroke === "4-stroke";
+            const steps = [];
+
+            // STEP 1: Quick Check & Crank
+            steps.push({
+                code: "F1",
+                track: "Triage: Quick Check",
+                isDecision: true,
+                decisionKey: "step1",
+                title: "Does the engine crank / pull over normally?",
+                desc: `Check the basics first: Kill switch ON, fuel valve open, choke closing, air filter not oil-soaked. Pull the rope${job.elecStart ? " or try electric start" : ""}: does it turn over with normal compression resistance?`,
+                placeholder: "e.g. Controls OK, normal compression",
+                options: [
+                    { value: "ok", label: "✅ Yes – turns over normally → Starting Fluid Test", style: "emerald", autoValue: "Turns over normally, controls OK" },
+                    { value: "locked", label: "🔒 No – completely locked / won't turn → Locked Engine", style: "amber", autoValue: "Engine locked / seized" },
+                    { value: "recoil", label: "🪢 No – rope snapped / recoil won't catch → Recoil", style: "slate", autoValue: "Broken recoil / pull cord" },
+                    { value: "low_comp", label: "⚠️ Weak or no compression on pull → Compression", style: "amber", autoValue: "Weak/no compression on pull" },
+                    ...(job.elecStart ? [{ value: "elec_fail", label: "🔋 Electric start dead or just clicks → Electrical & Solenoid", style: "slate", autoValue: "Electric start not cranking" }] : [])
+                ]
+            });
+
+            if (!d.step1) return steps;
+
+            if (d.step1 === "locked") {
+                appendLockedTrack(steps, is4T);
+                return steps;
+            }
+            if (d.step1 === "recoil") {
+                appendRecoilTrack(steps, is4T);
+                return steps;
+            }
+            if (d.step1 === "low_comp") {
+                appendCompressionTrack(steps, is4T);
+                return steps;
+            }
+            if (d.step1 === "elec_fail") {
+                appendElectricalTrack(steps);
+            }
+
+            // STEP 2: Starting Fluid Triage
+            steps.push({
+                code: "F2",
+                track: "Triage: Spray Test",
+                isDecision: true,
+                decisionKey: "step2",
+                title: "Starting Fluid Triage (1–2 sec spray)",
+                desc: `Give a short 1–2 sec spray of starting fluid into the carb throat${!is4T ? " (note: keep it brief on 2-strokes!)" : ""} and attempt to start.`,
+                placeholder: "e.g. Fired for 2 sec then died",
+                options: [
+                    { value: "fuel", label: "🔥 Fires briefly then dies → Fuel Track", style: "amber", autoValue: "Fired on starting fluid (fuel issue)" },
+                    { value: "dead", label: "💀 Completely dead (no pop) → Spark & Plug Check", style: "slate", autoValue: "Dead on starting fluid" },
+                    { value: "running", label: "💨 Starts/runs, but surges / bogs / leaks / drive issue → Symptom", style: "slate", autoValue: "Runs poorly or drive/chassis issue" }
+                ]
+            });
+
+            if (!d.step2) return steps;
+
+            if (d.step2 === "fuel") {
+                appendFuelTrack(steps, is4T);
+                return steps;
+            }
+
+            // STEP 2B: Running / Drive Issues
+            if (d.step2 === "running") {
+                steps.push({
+                    code: "F2R",
+                    track: "Triage: Running & Drive",
+                    isDecision: true,
+                    decisionKey: "step3",
+                    title: "What is the primary symptom?",
+                    desc: "Select the symptom that best describes the problem under load or while running.",
+                    placeholder: "e.g. Surging at idle / Belt slipping",
+                    options: [
+                        { value: "fuel", label: "⛽ Surging, only runs on choke, or leaking fuel → Fuel Track", style: "amber", autoValue: "Surging / choke-dependent / fuel leak" },
+                        ...(!is4T ? [{ value: "exhaust_2t", label: "💨 2-Stroke: Bogs / won't rev up / quiet exhaust → Exhaust & Crankcase", style: "amber", autoValue: "Bogs / won't rev up (2T)" }] : []),
+                        { value: "compression", label: "🔩 Overheating, smoking, knocking, or 1 cylinder → Compression/Valves", style: "slate", autoValue: "Overheating / smoking / 1 cylinder" },
+                        { value: "drive", label: "⚙️ Engine runs fine – belt, drive, auger, or deck → Drive & Chassis", style: "slate", autoValue: "Drive, belt, auger, or deck fault" }
+                    ]
+                });
+
+                if (!d.step3) return steps;
+                if (d.step3 === "fuel") appendFuelTrack(steps, is4T);
+                else if (d.step3 === "exhaust_2t") appendExhaust2TTrack(steps);
+                else if (d.step3 === "compression") appendCompressionTrack(steps, is4T);
+                else if (d.step3 === "drive") appendDriveChassisTrack(steps);
+                return steps;
+            }
+
+            // STEP 3 (Only if dead on starting fluid): Spark & Plug Check
+            steps.push({
+                code: "F3",
+                track: "Triage: Spark & Plug",
+                isDecision: true,
+                decisionKey: "step3",
+                title: "Spark & Spark Plug Inspection",
+                desc: "Pull the spark plug and test with an inline spark tester. Check the plug tip: is it wet with fuel or bone dry?",
+                placeholder: "e.g. No spark / Wet fouled plug",
+                options: [
+                    { value: "ignition", label: "⚡ No spark → Ignition Track", style: "amber", autoValue: "No spark on tester" },
+                    { value: "flooded", label: "💧 Has spark + WET plug (Flooded) → Flooded Track", style: "slate", autoValue: "Has spark + wet plug (flooded)" },
+                    { value: "compression", label: "🌵 Has spark + DRY plug → Compression & Mechanical Track", style: "slate", autoValue: "Has spark + dry plug" }
+                ]
+            });
+
+            if (!d.step3) return steps;
+
+            if (d.step3 === "ignition") appendIgnitionTrack(steps);
+            else if (d.step3 === "flooded") appendFloodedTrack(steps, is4T);
+            else if (d.step3 === "compression") appendCompressionTrack(steps, is4T);
+
+            return steps;
+        }
+
+        function appendFuelTrack(steps, is4T) {
+            if (is4T) {
+                steps.push(
+                    { code: "B1", track: "Fuel Track", title: "Fuel Sample & Tank Flow", desc: "Open bowl drain screw or pull fuel line at carb. Verify steady gravity flow and check for stale ethanol varnish or water beading.", placeholder: "e.g. Water in bowl / Flows freely" },
+                    { code: "B2", track: "Fuel Track", title: "Fuel Filter, Lines & Anti-Backfire Solenoid", desc: "Verify inline filter arrow points toward carb. If equipped with bowl solenoid, listen for a crisp click with key ON and verify 12V.", placeholder: "e.g. Filter replaced / Solenoid clicks OK" },
+                    { code: "B3", track: "Fuel Track", title: "Emulsion Tube, Main & Pilot/Idle Jets", desc: "Drop the bowl. Clear main jet, emulsion tube cross-holes, and top idle jet with torch tip cleaners/micro drill bits + brake cleaner (gentler on O-rings than carb spray).", placeholder: "e.g. Emulsion tube cleared, daylight visible" },
+                    { code: "B4", track: "Fuel Track", title: "Float, Needle & Oil Dilution Check", desc: "Invert carb and blow gently into fuel inlet to verify needle seals. If flooding, smell the dipstick — change oil immediately if diluted with gas!", placeholder: "e.g. Needle seals OK, oil clean" },
+                    { code: "B5", track: "Fuel Track", title: "Intake Gaskets, Vacuum Leak & Choke", desc: "Mist brake/carb cleaner lightly around carb-to-block gasket while running (RPM change = vacuum leak). Confirm choke opens fully when warm.", placeholder: "e.g. Sealed, steady idle" }
+                );
+            } else {
+                steps.push(
+                    { code: "B1", track: "Fuel Track", title: "Primer Bulb & Fuel Lines", desc: "Primer sucked flat = kinked/clogged pickup line or clogged carb inlet screen. Bubbles in tank when priming = lines swapped. Replace brittle lines with Tygon/OEM.", placeholder: "e.g. New lines & tank filter" },
+                    { code: "B2", track: "Fuel Track", title: "Tank Vent & Fuel Cap", desc: "Loosen the gas cap and retest. If engine stops starving or flooding after a few minutes, replace the clogged tank vent/breather.", placeholder: "e.g. Tank vent replaced" },
+                    { code: "B3", track: "Fuel Track", title: "Diaphragm Carb & Metering Needle", desc: "Check if metering diaphragm is stiff/brittle (quick trick: hold WOT and cycle choke/run while pulling, otherwise install carb kit). Pressure test needle (7–10 PSI).", placeholder: "e.g. New carb kit, holds 8 PSI" },
+                    { code: "B4", track: "Fuel Track", title: "Impulse Line & Intake Boot", desc: "Inspect impulse line between crankcase and carb (cracks cause erratic high idle & no fuel pumping). Check intake boot for cracks.", placeholder: "e.g. Impulse line replaced" }
+                );
+            }
+            appendFinalStep(steps);
+        }
+
+        function appendExhaust2TTrack(steps) {
+            steps.push(
+                { code: "A1", track: "Exhaust & Crankcase (2T)", title: "Spark Arrestor & Exhaust Port (Step 1!)", desc: "Pull the muffler spark arrestor screen. Burn carbon off cherry-red with a propane torch and wire-brush clean. Check exhaust port for carbon buildup.", placeholder: "e.g. Screen plugged, torched clean" },
+                { code: "A2", track: "Exhaust & Crankcase (2T)", title: "Piston Inspection via Exhaust Port", desc: "With muffler off, inspect piston skirt and rings. Vertical scoring/scuffing = straight gas, dirt ingestion, or lean air leak.", placeholder: "e.g. Piston smooth, rings free" },
+                { code: "A3", track: "Exhaust & Crankcase (2T)", title: "Crank Seals & Bearings", desc: "Check crankshaft for radial play. Pressure/vacuum test bottom end (~7 PSI) with soapy water around crank seals.", placeholder: "e.g. Holds pressure, zero play" }
+            );
+            appendFinalStep(steps);
+        }
+
+        function appendIgnitionTrack(steps) {
+            steps.push(
+                { code: "T1", track: "Ignition Track", title: "Inline Spark Tester & Name-Brand Plug", desc: "Verify strong crisp blue spark. Replace fouled, cracked, or cheap off-brand plugs with NGK or Champion.", placeholder: "e.g. New NGK plug" },
+                { code: "T2", track: "Ignition Track", title: "Isolate Kill Wire & Low-Oil Sensor", desc: "Unplug the thin kill wire at the ignition coil (and low-oil sensor if equipped) and retest spark. If spark returns, fault is in kill switch, safety circuit, or pinched/chewed wire.", placeholder: "e.g. Spark returned = grounded kill wire" },
+                { code: "T3", track: "Ignition Track", title: "Coil Air Gap & Flywheel Key", desc: "Set coil-to-flywheel gap with a business card (~.012\" / 0.3 mm). If engine backfires or snatches the rope, inspect flywheel key for shear.", placeholder: "e.g. Gap .012\", new coil", allowJumpToFuel: true }
+            );
+            appendFinalStep(steps);
+        }
+
+        function appendFloodedTrack(steps, is4T) {
+            steps.push(
+                { code: "O1", track: "Flooded Track", title: "Clear Flooded Cylinder", desc: "Disconnect plug wire, remove spark plug, and pull 5–10 times at wide-open throttle to expel excess fuel. Dry or replace spark plug.", placeholder: "e.g. Cylinder cleared, new plug" },
+                {
+                    code: "O2",
+                    track: "Flooded Track",
+                    title: "Carb Needle Valve & Oil Check",
+                    desc: is4T
+                        ? "Inspect stuck float needle/seat. IMPORTANT: Smell the dipstick — change engine oil immediately if diluted with gas!"
+                        : "Inspect carb metering needle and diaphragm (a stiff diaphragm holds the needle lever open constantly).",
+                    placeholder: is4T ? "e.g. Needle cleaned, oil changed" : "e.g. New metering diaphragm"
+                }
+            );
+            appendFinalStep(steps);
+        }
+
+        function appendCompressionTrack(steps, is4T) {
+            if (!is4T) {
+                steps.push({
+                    code: "K1",
+                    track: "Compression Track",
+                    title: "Exhaust Port & Piston Check (2T)",
+                    desc: "Remove muffler: inspect piston and rings through exhaust port for scoring, and verify spark arrestor isn't plugged.",
+                    placeholder: "e.g. Piston clean / Scored"
+                });
+            }
+            steps.push({
+                code: "K2",
+                track: "Compression Track",
+                title: "Compression Test (Dry & Wet)",
+                desc: "Test compression at WOT. Healthy target: 90–120+ PSI (OHV with compression release may read 60–80 PSI). Add a teaspoon of oil: big PSI jump = worn rings; no jump = valves/head gasket.",
+                placeholder: "e.g. 105 PSI"
+            });
+            if (is4T) {
+                steps.push(
+                    { code: "K3", track: "Compression Track", title: "Valve Lash, Pushrods & Camshaft", desc: "Pull valve cover. Check for bent/dropped pushrods, broken rocker arms, or backed-out valve guides. Set valve lash to .004–.006\" at TDC compression.", placeholder: "e.g. In .005\" / Ex .005\"" },
+                    { code: "K4", track: "Compression Track", title: "Cooling Fins & Head/Valve Cover Gaskets", desc: "Clear mouse nests/grass under shroud (overheating drops valve guides). If using RTV on valve cover, let cure 15 min before final torque.", placeholder: "e.g. Mouse nest cleared, new gasket" }
+                );
+            } else {
+                steps.push({
+                    code: "K3",
+                    track: "Compression Track",
+                    title: "Pressure & Vacuum Test (2T)",
+                    desc: "Pressurize crankcase (~7 PSI) and spray soapy water around crank seals and intake boot.",
+                    placeholder: "e.g. Holds pressure OK"
+                });
+            }
+            appendFinalStep(steps);
+        }
+
+        function appendElectricalTrack(steps) {
+            steps.push(
+                { code: "E1", track: "Electric Start & Solenoid", title: "Load-Test Battery & Terminals", desc: "Check resting voltage (12.6V+) and load-test CCA (min 300 CCA on riders). Clean and tighten terminals + chassis ground (verify polarity isn't reversed!).", placeholder: "e.g. 12.7V, terminals cleaned" },
+                { code: "E2", track: "Electric Start & Solenoid", title: "Main Fuse & Safety Interlocks", desc: "Inspect 20A–30A main fuse for burn marks/corrosion. Verify PTO switch, brake, seat, and zero-turn stick switches.", placeholder: "e.g. 25A fuse replaced" },
+                { code: "E3", track: "Electric Start & Solenoid", title: "Starter Solenoid, Relay & Starter Motor", desc: "Verify 12V on small trigger wire when turning key. Briefly jump main solenoid posts to isolate bad solenoid vs. bad starter motor.", placeholder: "e.g. Solenoid replaced, cranks strong" },
+                { code: "E4", track: "Electric Start & Solenoid", title: "Charging System (Stator & Regulator)", desc: "At full throttle, expect 13.5–14.5V DC at battery. Check for melted regulator plug or detached flywheel magnets.", placeholder: "e.g. Charging at 14.1V" }
+            );
+        }
+
+        function appendLockedTrack(steps, is4T) {
+            steps.push(
+                { code: "L1", track: "Locked Engine", title: "Pull Spark Plug & Turn Over (Hydrolock)", desc: "If fuel or oil shoots out of the plug hole, engine was hydrolocked (stuck carb float or tipped machine). Drain and change crankcase oil if gas-diluted!", placeholder: "e.g. Hydrolocked – cleared & oil changed" },
+                { code: "L2", track: "Locked Engine", title: "Check External Obstructions First", desc: "Inspect recoil, clutch, flywheel (debris, rubber, exploded stator magnets, trimmer string in blower intake), and mower blade brake.", placeholder: "e.g. Blade brake stuck / Free now" },
+                { code: "L3", track: "Locked Engine", title: "Internal Seizure Check", desc: is4T ? "Check dipstick for zero oil or metal shavings. Determine rebuild vs. engine swap." : "Pull muffler to inspect piston for straight-gas seizure.", placeholder: "e.g. Seized – engine replacement needed" }
+            );
+            appendFinalStep(steps);
+        }
+
+        function appendRecoilTrack(steps, is4T) {
+            steps.push(
+                { code: "R1", track: "Recoil Starter", title: "Center Bolt & Recoil Pawls", desc: "An over-tightened center bolt binds the pawls so they won't engage the flywheel cup. Loosen slightly, clean, and lightly lube.", placeholder: "e.g. Pawls snap out freely" },
+                { code: "R2", track: "Recoil Starter", title: "Replace Rope & Set Spring Tension", desc: `Use correct rope size (${is4T ? "#4.5–#5 for mowers/snowblowers" : "#4 for 2-strokes"}). Wind pulley counterclockwise until max tension, back off 1 turn, lock with screwdriver, and thread rope.`, placeholder: "e.g. New #4.5 rope, retracts crisply" }
+            );
+            appendFinalStep(steps);
+        }
+
+        function appendDriveChassisTrack(steps) {
+            steps.push(
+                { code: "D1", track: "Drive & Chassis", title: "Belts, Idler Pulleys & Belt Keepers", desc: "Check for glazed/wrong-length belts, seized idler pulleys, sticks in V-pulleys, or bent belt guards. Always match OEM belt length.", placeholder: "e.g. New drive belt & idler pulley" },
+                { code: "D2", track: "Drive & Chassis", title: "Snowblower: Shear Pins, Friction Disc & Drive", desc: "Check shear pins (never regular bolts!), friction wheel rubber, clean drive plate with brake clean + steel wool, grease shafts with white lithium. Check axle cotter pin for 2-wheel drive.", placeholder: "e.g. New friction disc & shear pins" },
+                { code: "D3", track: "Drive & Chassis", title: "Mower Deck, Spindles & Cables", desc: "Check spindle bearings (replace in pairs), sharpen/balance blades (30°), equalize tire PSI before leveling deck, and adjust cable tension to 'happy medium'.", placeholder: "e.g. Spindles replaced, cable adjusted" }
+            );
+            appendFinalStep(steps);
+        }
+
+        function appendFinalStep(steps) {
+            steps.push({
+                code: "FINAL",
+                track: "Final Check",
+                title: "Final Test Run & Handover",
+                desc: "Verify cold start, warm-up, smooth throttle response, drive engagement, and instant kill switch shutoff.",
+                placeholder: "e.g. Starts on 1st pull"
+            });
+        }
+
+        /**
+         * =========================================================================
+         * 3. APPLICATION LOGIC & LOCALSTORAGE
+         * =========================================================================
+         */
+        const STORAGE_KEY = "smamotor_pro_jobs_v2_en";
+
+        const app = {
+            jobs: [],
+            view: "home", // 'home' | 'new' | 'preflight' | 'wizard' | 'report'
+            currentJobId: null,
+            currentStepIndex: 0,
+            drawerOpen: false,
+            pendingDeleteId: null,
+
+            init() {
+                this.loadJobs();
+                this.setupOnlineStatus();
+                this.render();
+            },
+
+            loadJobs() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    this.jobs = raw ? JSON.parse(raw) : [];
+                } catch (e) {
+                    console.error("Could not read localStorage:", e);
+                    this.jobs = [];
+                }
+            },
+
+            saveJobs() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.jobs));
+                } catch (e) {
+                    console.error("Could not save to localStorage:", e);
+                    this.showToast("Could not save locally!", "⚠️");
+                }
+            },
+
+            getCurrentJob() {
+                return this.jobs.find(j => j.id === this.currentJobId) || null;
+            },
+
+            getStepsForJob(job) {
+                if (job.protocol === "Standard Service") {
+                    return SERVICE_PROTOCOLS[job.stroke] || SERVICE_PROTOCOLS["4-stroke"];
+                }
+                return buildFunnelSteps(job);
+            },
+
+            getMatchingGotchas(job, currentTrack) {
+                const hay = `${job.machine || ""} ${job.engine || ""}`.toLowerCase();
+                if (!hay.trim()) return [];
+                return GOTCHA_RULES.filter(rule => {
+                    const kwMatch = rule.keywords.some(k => hay.includes(k));
+                    if (!kwMatch) return false;
+                    if (currentTrack && rule.tracks && rule.tracks.length) {
+                        return rule.tracks.includes(currentTrack);
+                    }
+                    return true;
+                });
+            },
+
+            getTrackSummary(job) {
+                if (job.protocol === "Standard Service") return `Standard Service (${job.stroke})`;
+                const d = job.decisions || {};
+                if (d.step1 === "locked") return "Locked Engine (Hydrolock/Seized)";
+                if (d.step1 === "recoil") return "Recoil Starter";
+                if (d.step1 === "low_comp") return "Compression & Mechanical Track";
+                if (d.step2 === "fuel") return "Fuel Track";
+                if (d.step2 === "running") {
+                    if (d.step3 === "fuel") return "Fuel Track";
+                    if (d.step3 === "exhaust_2t") return "Exhaust & Crankcase (2T)";
+                    if (d.step3 === "compression") return "Compression & Mechanical Track";
+                    if (d.step3 === "drive") return "Drive & Chassis";
+                    return "Running & Drive Diagnostics";
+                }
+                if (d.step3 === "ignition") return "Ignition Track";
+                if (d.step3 === "flooded") return "Flooded Track";
+                if (d.step3 === "compression") return "Compression & Mechanical Track";
+                if (d.step1 === "elec_fail") return "Electric Start & Solenoid → Triage";
+                return "Diagnostic Funnel (In Progress)";
+            },
+
+            setupOnlineStatus() {
+                const el = document.getElementById("offline-status");
+                const update = () => {
+                    if (navigator.onLine) {
+                        el.className = "text-[11px] text-emerald-400 font-semibold flex items-center gap-1";
+                        el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Offline-ready</span>`;
+                    } else {
+                        el.className = "text-[11px] text-amber-400 font-semibold flex items-center gap-1";
+                        el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>Offline mode</span>`;
+                    }
+                };
+                window.addEventListener("online", update);
+                window.addEventListener("offline", update);
+                update();
+            },
+
+            showToast(msg, icon = "✓") {
+                const toast = document.getElementById("toast");
+                document.getElementById("toast-msg").textContent = msg;
+                document.getElementById("toast-icon").textContent = icon;
+                toast.classList.remove("hidden");
+                clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2400);
+            },
+
+            // --- Navigation ---
+            goHome() {
+                this.view = "home";
+                this.currentJobId = null;
+                this.drawerOpen = false;
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            openNewJob() {
+                this.view = "new";
+                this.drawerOpen = false;
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            openJob(id, forceReport = false) {
+                this.currentJobId = id;
+                this.drawerOpen = false;
+                const job = this.getCurrentJob();
+                if (!job) return this.goHome();
+
+                if (forceReport || job.status === "Completed") {
+                    this.view = "report";
+                } else if (!job.preflightOk) {
+                    this.view = "preflight";
+                } else {
+                    this.view = "wizard";
+                    const steps = this.getStepsForJob(job);
+                    const firstPending = steps.findIndex(s => !job.results[s.code] || !job.results[s.code].status);
+                    this.currentStepIndex = firstPending >= 0 ? firstPending : steps.length - 1;
+                }
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            // --- Create new job ---
+            createJob(e) {
+                e.preventDefault();
+                const customer = document.getElementById("f-customer").value.trim();
+                const machine = document.getElementById("f-machine").value.trim();
+                const engine = document.getElementById("f-engine").value.trim();
+                const stroke = document.querySelector('input[name="stroke"]:checked').value;
+                const elecStart = document.getElementById("f-elec").checked;
+                const protocol = document.querySelector('input[name="protocol"]:checked').value;
+
+                if (!customer || !engine) {
+                    this.showToast("Enter customer name and engine model", "⚠️");
+                    return;
+                }
+
+                const nextNumber = this.jobs.length > 0 ? Math.max(...this.jobs.map(j => j.number || 100)) + 1 : 101;
+                const now = new Date();
+                const dateStr = now.toLocaleDateString("en-CA") + " " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+                const newJob = {
+                    id: "job_" + Date.now(),
+                    number: nextNumber,
+                    createdAt: dateStr,
+                    customer,
+                    machine,
+                    engine,
+                    stroke,
+                    elecStart,
+                    protocol,
+                    preflightOk: false,
+                    status: "In Progress",
+                    decisions: {},
+                    results: {}
+                };
+
+                this.jobs.unshift(newJob);
+                this.saveJobs();
+                this.currentJobId = newJob.id;
+                this.currentStepIndex = 0;
+                this.view = "preflight";
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            // --- Delete job ---
+            askDelete(id, event) {
+                event.stopPropagation();
+                const job = this.jobs.find(j => j.id === id);
+                if (!job) return;
+                this.pendingDeleteId = id;
+                document.getElementById("confirm-text").textContent = `Delete work order #${job.number} (${job.customer} – ${job.engine})?`;
+                document.getElementById("confirm-modal").classList.remove("hidden");
+                document.getElementById("confirm-yes-btn").onclick = () => this.confirmDelete();
+            },
+
+            closeConfirm() {
+                document.getElementById("confirm-modal").classList.add("hidden");
+                this.pendingDeleteId = null;
+            },
+
+            confirmDelete() {
+                if (!this.pendingDeleteId) return;
+                this.jobs = this.jobs.filter(j => j.id !== this.pendingDeleteId);
+                this.saveJobs();
+                this.closeConfirm();
+                this.showToast("Work order deleted", "🗑️");
+                this.render();
+            },
+
+            // --- Step 0: Pre-flight ---
+            togglePreflightCheck() {
+                const cb = document.getElementById("preflight-cb");
+                const btn = document.getElementById("preflight-unlock-btn");
+                const warn = document.getElementById("preflight-warning");
+                if (cb.checked) {
+                    btn.disabled = false;
+                    btn.classList.remove("opacity-40", "cursor-not-allowed");
+                    warn.classList.add("hidden");
+                } else {
+                    btn.disabled = true;
+                    btn.classList.add("opacity-40", "cursor-not-allowed");
+                    warn.classList.remove("hidden");
+                }
+            },
+
+            approvePreflight() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                job.preflightOk = true;
+                this.saveJobs();
+                this.currentStepIndex = 0;
+                this.view = "wizard";
+                this.showToast("Safety check approved!", "✅");
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            // --- Wizard logic ---
+            saveCurrentInputs() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                const steps = this.getStepsForJob(job);
+                const step = steps[this.currentStepIndex];
+                if (!step) return;
+
+                const valEl = document.getElementById("w-value");
+                const noteEl = document.getElementById("w-note");
+                const existing = job.results[step.code] || {};
+
+                job.results[step.code] = {
+                    ...existing,
+                    title: step.title,
+                    track: step.track,
+                    value: valEl ? valEl.value.trim() : (existing.value || ""),
+                    note: noteEl ? noteEl.value.trim() : (existing.note || "")
+                };
+                this.saveJobs();
+            },
+
+            selectDecision(decisionKey, value, autoValue) {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                const steps = this.getStepsForJob(job);
+                const step = steps[this.currentStepIndex];
+
+                this.saveCurrentInputs();
+                job.decisions = job.decisions || {};
+                job.decisions[decisionKey] = value;
+
+                if (decisionKey === "step1") {
+                    delete job.decisions.step2;
+                    delete job.decisions.step3;
+                } else if (decisionKey === "step2") {
+                    delete job.decisions.step3;
+                }
+
+                job.results[step.code].status = "OK";
+                if (!job.results[step.code].value) {
+                    job.results[step.code].value = autoValue;
+                }
+                this.saveJobs();
+
+                const updatedSteps = this.getStepsForJob(job);
+                if (this.currentStepIndex < updatedSteps.length - 1) {
+                    this.currentStepIndex++;
+                }
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            setStepStatus(statusLabel, autoAdvance = true) {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                const steps = this.getStepsForJob(job);
+                const step = steps[this.currentStepIndex];
+
+                this.saveCurrentInputs();
+                job.results[step.code].status = statusLabel;
+                this.saveJobs();
+
+                if (autoAdvance) {
+                    if (this.currentStepIndex < steps.length - 1) {
+                        this.currentStepIndex++;
+                        this.render();
+                        window.scrollTo(0, 0);
+                    } else {
+                        job.status = "Completed";
+                        this.saveJobs();
+                        this.view = "report";
+                        this.showToast("Protocol completed!", "🏁");
+                        this.render();
+                        window.scrollTo(0, 0);
+                    }
+                } else {
+                    this.render();
+                }
+            },
+
+            jumpToFuelFromIgnition() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                this.saveCurrentInputs();
+                job.decisions.step2 = "fuel";
+                delete job.decisions.step3;
+                this.saveJobs();
+
+                const updatedSteps = this.getStepsForJob(job);
+                const fuelIdx = updatedSteps.findIndex(s => s.code === "B1");
+                this.currentStepIndex = fuelIdx >= 0 ? fuelIdx : 0;
+                this.showToast("Switched to Fuel Track!", "🔥");
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            prevStep() {
+                this.saveCurrentInputs();
+                if (this.currentStepIndex > 0) {
+                    this.currentStepIndex--;
+                    this.render();
+                    window.scrollTo(0, 0);
+                }
+            },
+
+            nextStep() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                this.saveCurrentInputs();
+                const steps = this.getStepsForJob(job);
+                if (this.currentStepIndex < steps.length - 1) {
+                    this.currentStepIndex++;
+                    this.render();
+                    window.scrollTo(0, 0);
+                } else {
+                    this.view = "report";
+                    this.render();
+                    window.scrollTo(0, 0);
+                }
+            },
+
+            jumpToStep(idx) {
+                this.saveCurrentInputs();
+                this.currentStepIndex = idx;
+                this.drawerOpen = false;
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            toggleDrawer() {
+                this.drawerOpen = !this.drawerOpen;
+                this.render();
+            },
+
+            updateJobStatus(newStatus) {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                job.status = newStatus;
+                this.saveJobs();
+                this.showToast(`Status set to ${newStatus}`, "✓");
+                this.render();
+            },
+
+            editFromReport() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                this.view = "wizard";
+                this.currentStepIndex = 0;
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            finishToReport() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                this.saveCurrentInputs();
+                const steps = this.getStepsForJob(job);
+                const step = steps[this.currentStepIndex];
+                if (step && job.results[step.code]) {
+                    const r = job.results[step.code];
+                    if (!r.status && (r.value || r.note)) {
+                        r.status = "Logged";
+                    }
+                }
+                job.status = "Completed";
+                this.saveJobs();
+                this.view = "report";
+                this.showToast("Jumped to Service Report", "🏁");
+                this.render();
+                window.scrollTo(0, 0);
+            },
+
+            // --- Render Report as High-Res PNG & Share/Download ---
+            async shareReportImage() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+
+                try {
+                    const canvas = this.buildReportCanvas(job);
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+                    if (!blob) throw new Error("Canvas export failed");
+
+                    const fileName = `service-report-${job.number}.png`;
+                    const file = new File([blob], fileName, { type: "image/png" });
+
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        await navigator.share({
+                            files: [file],
+                            title: `Service Report #${job.number}`,
+                            text: `Service Report #${job.number} – ${job.customer}`
+                        });
+                        this.showToast("Report image shared!", "🖼️");
+                        return;
+                    }
+
+                    // Fallback: direct download (desktop / unsupported share API)
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    this.showToast("Saved PNG image!", "🖼️");
+                } catch (err) {
+                    if (err && err.name === "AbortError") return; // user closed share sheet
+                    console.error(err);
+                    this.showToast("Could not create image", "⚠️");
+                }
+            },
+
+            buildReportCanvas(job) {
+                const steps = this.getStepsForJob(job);
+                const trackName = this.getTrackSummary(job);
+                const rows = steps
+                    .filter(s => job.results[s.code] && ["OK", "Fixed", "Logged"].includes(job.results[s.code].status))
+                    .map(s => ({ title: s.title, ...job.results[s.code] }));
+
+                const W = 900;
+                const PAD = 48;
+                const INNER_W = W - PAD * 2;
+
+                // Measure pass with temporary canvas
+                const tmp = document.createElement("canvas");
+                const mctx = tmp.getContext("2d");
+
+                const wrap = (ctx, text, maxW, font) => {
+                    ctx.font = font;
+                    const words = String(text || "").split(/\s+/);
+                    const lines = [];
+                    let line = "";
+                    for (const w of words) {
+                        const test = line ? line + " " + w : w;
+                        if (ctx.measureText(test).width > maxW && line) {
+                            lines.push(line);
+                            line = w;
+                        } else {
+                            line = test;
+                        }
+                    }
+                    if (line) lines.push(line);
+                    return lines;
+                };
+
+                const fTitle = "700 24px Inter, system-ui, sans-serif";
+                const fSub = "600 20px Inter, system-ui, sans-serif";
+                const fNote = "400 19px Inter, system-ui, sans-serif";
+
+                let rowsHeight = 0;
+                const measuredRows = rows.map(r => {
+                    const tLines = wrap(mctx, r.title, INNER_W - 150, fTitle);
+                    const vLines = r.value ? wrap(mctx, "Reading: " + r.value, INNER_W - 150, fSub) : [];
+                    const nLines = r.note ? wrap(mctx, r.note, INNER_W - 150, fNote) : [];
+                    const h = 22 + tLines.length * 30 + (vLines.length ? vLines.length * 26 + 6 : 0) + (nLines.length ? nLines.length * 25 + 4 : 0) + 18;
+                    rowsHeight += h;
+                    return { ...r, tLines, vLines, nLines, h };
+                });
+
+                if (measuredRows.length === 0) rowsHeight = 70;
+
+                const hasTrack = job.protocol !== "Standard Service";
+                const infoBoxH = hasTrack ? 230 : 168;
+                const H = PAD + 115 + 24 + infoBoxH + 22 + 64 + 44 + rowsHeight + 90 + PAD;
+
+                const canvas = document.createElement("canvas");
+                canvas.width = W;
+                canvas.height = H;
+                const ctx = canvas.getContext("2d");
+
+                const roundRect = (x, y, w, h, r) => {
+                    ctx.beginPath();
+                    ctx.moveTo(x + r, y);
+                    ctx.arcTo(x + w, y, x + w, y + h, r);
+                    ctx.arcTo(x + w, y + h, x, y + h, r);
+                    ctx.arcTo(x, y + h, x, y, r);
+                    ctx.arcTo(x, y, x + w, y, r);
+                    ctx.closePath();
+                };
+
+                // White background
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, W, H);
+
+                let y = PAD;
+
+                // Header
+                ctx.fillStyle = "#d97706";
+                ctx.font = "800 18px Inter, system-ui, sans-serif";
+                ctx.fillText("SERVICE REPORT", PAD, y + 18);
+
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "800 40px Inter, system-ui, sans-serif";
+                ctx.fillText(`Work Order #${job.number}`, PAD, y + 64);
+
+                ctx.fillStyle = "#64748b";
+                ctx.font = "500 20px Inter, system-ui, sans-serif";
+                ctx.fillText(job.createdAt, PAD, y + 94);
+
+                // Status pill
+                const stColors = job.status === "Completed"
+                    ? { bg: "#d1fae5", fg: "#065f46" }
+                    : job.status === "Waiting for Parts"
+                        ? { bg: "#e0f2fe", fg: "#075985" }
+                        : { bg: "#fef3c7", fg: "#92400e" };
+                ctx.font = "700 20px Inter, system-ui, sans-serif";
+                const stW = ctx.measureText(job.status).width + 36;
+                roundRect(W - PAD - stW, y + 16, stW, 40, 20);
+                ctx.fillStyle = stColors.bg;
+                ctx.fill();
+                ctx.fillStyle = stColors.fg;
+                ctx.fillText(job.status, W - PAD - stW + 18, y + 43);
+
+                y += 115;
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(PAD, y);
+                ctx.lineTo(W - PAD, y);
+                ctx.stroke();
+
+                y += 24;
+
+                // Info Box
+                roundRect(PAD, y, INNER_W, infoBoxH, 20);
+                ctx.fillStyle = "#f8fafc";
+                ctx.fill();
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                const col2 = PAD + INNER_W / 2 + 10;
+                ctx.fillStyle = "#94a3b8";
+                ctx.font = "600 17px Inter, system-ui, sans-serif";
+                ctx.fillText("Customer", PAD + 22, y + 32);
+                ctx.fillText("Protocol", col2, y + 32);
+
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "700 23px Inter, system-ui, sans-serif";
+                ctx.fillText(job.customer || "—", PAD + 22, y + 62);
+                ctx.fillText(job.protocol || "—", col2, y + 62);
+
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.beginPath();
+                ctx.moveTo(PAD + 22, y + 84);
+                ctx.lineTo(W - PAD - 22, y + 84);
+                ctx.stroke();
+
+                ctx.fillStyle = "#94a3b8";
+                ctx.font = "600 17px Inter, system-ui, sans-serif";
+                ctx.fillText("Machine & Engine", PAD + 22, y + 112);
+
+                const machineLine = `${job.machine ? job.machine + " – " : ""}${job.engine} (${job.stroke}${job.elecStart ? ", Electric Start" : ""})`;
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "700 22px Inter, system-ui, sans-serif";
+                ctx.fillText(machineLine, PAD + 22, y + 142);
+
+                if (hasTrack) {
+                    ctx.strokeStyle = "#e2e8f0";
+                    ctx.beginPath();
+                    ctx.moveTo(PAD + 22, y + 162);
+                    ctx.lineTo(W - PAD - 22, y + 162);
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#94a3b8";
+                    ctx.font = "600 17px Inter, system-ui, sans-serif";
+                    ctx.fillText("Diagnostic Track", PAD + 22, y + 188);
+
+                    ctx.fillStyle = "#b45309";
+                    ctx.font = "700 22px Inter, system-ui, sans-serif";
+                    ctx.fillText(trackName, PAD + 22, y + 216);
+                }
+
+                y += infoBoxH + 22;
+
+                // Safety Banner
+                roundRect(PAD, y, INNER_W, 56, 14);
+                ctx.fillStyle = "#ecfdf5";
+                ctx.fill();
+                ctx.strokeStyle = "#a7f3d0";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = "#065f46";
+                ctx.font = "700 19px Inter, system-ui, sans-serif";
+                const safetyTxt = `✓  Safety check verified: ${job.stroke === "4-stroke" ? "Oil level checked before starting" : "2-stroke fuel mix verified before starting"}`;
+                ctx.fillText(safetyTxt, PAD + 20, y + 35);
+
+                y += 64 + 34;
+
+                // Section Title
+                ctx.fillStyle = "#94a3b8";
+                ctx.font = "800 17px Inter, system-ui, sans-serif";
+                ctx.fillText("COMPLETED CHECKS & REPAIRS", PAD, y);
+                y += 16;
+
+                // Rows
+                if (measuredRows.length === 0) {
+                    ctx.fillStyle = "#64748b";
+                    ctx.font = "italic 20px Inter, system-ui, sans-serif";
+                    ctx.fillText("No steps have been logged yet.", PAD, y + 36);
+                    y += 70;
+                } else {
+                    measuredRows.forEach((r, idx) => {
+                        if (idx > 0) {
+                            ctx.strokeStyle = "#e2e8f0";
+                            ctx.lineWidth = 1.5;
+                            ctx.beginPath();
+                            ctx.moveTo(PAD, y);
+                            ctx.lineTo(W - PAD, y);
+                            ctx.stroke();
+                        }
+
+                        let ry = y + 32;
+                        ctx.fillStyle = "#0f172a";
+                        ctx.font = fTitle;
+                        r.tLines.forEach(l => { ctx.fillText(l, PAD, ry); ry += 30; });
+
+                        if (r.vLines.length) {
+                            ry += 4;
+                            ctx.fillStyle = "#334155";
+                            ctx.font = fSub;
+                            r.vLines.forEach(l => { ctx.fillText(l, PAD, ry); ry += 26; });
+                        }
+                        if (r.nLines.length) {
+                            ry += 2;
+                            ctx.fillStyle = "#64748b";
+                            ctx.font = fNote;
+                            r.nLines.forEach(l => { ctx.fillText(l, PAD, ry); ry += 25; });
+                        }
+
+                        // Badge on right
+                        const bColors = r.status === "Fixed"
+                            ? { bg: "#fef3c7", fg: "#92400e" }
+                            : r.status === "Logged"
+                                ? { bg: "#f1f5f9", fg: "#334155" }
+                                : { bg: "#d1fae5", fg: "#065f46" };
+                        ctx.font = "700 18px Inter, system-ui, sans-serif";
+                        const bw = ctx.measureText(r.status).width + 28;
+                        roundRect(W - PAD - bw, y + 14, bw, 34, 9);
+                        ctx.fillStyle = bColors.bg;
+                        ctx.fill();
+                        ctx.fillStyle = bColors.fg;
+                        ctx.fillText(r.status, W - PAD - bw + 14, y + 37);
+
+                        y += r.h;
+                    });
+                }
+
+                // Footer
+                y += 28;
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(PAD, y);
+                ctx.lineTo(W - PAD, y);
+                ctx.stroke();
+
+                ctx.fillStyle = "#94a3b8";
+                ctx.font = "500 18px Inter, system-ui, sans-serif";
+                const foot = "Performed with SmallEnginePro • Thank you for your business!";
+                const fw = ctx.measureText(foot).width;
+                ctx.fillText(foot, (W - fw) / 2, y + 40);
+
+                return canvas;
+            },
+
+            // --- Export & Copy ---
+            buildSmsText(job) {
+                const trackName = this.getTrackSummary(job);
+                const lines = [
+                    `SERVICE REPORT #${job.number}`,
+                    `Date: ${job.createdAt}`,
+                    `Customer: ${job.customer}`,
+                    `Machine/Engine: ${job.machine ? job.machine + " – " : ""}${job.engine} (${job.stroke})`,
+                    `Protocol: ${job.protocol}`,
+                    ...(job.protocol !== "Standard Service" ? [`Diagnostic Track: ${trackName}`] : []),
+                    `Status: ${job.status}`,
+                    `------------------------------`,
+                    `[OK] Pre-flight: ${job.stroke === "4-stroke" ? "Oil level verified" : "2-stroke fuel mix verified"}`
+                ];
+
+                const steps = this.getStepsForJob(job);
+                steps.forEach(s => {
+                    const res = job.results[s.code];
+                    if (res && (res.status === "OK" || res.status === "Fixed" || res.status === "Logged")) {
+                        const val = res.value ? ` | ${res.value}` : "";
+                        const note = res.note ? ` (${res.note})` : "";
+                        lines.push(`[${res.status}] ${s.title}${val}${note}`);
+                    }
+                });
+
+                lines.push(`------------------------------`);
+                lines.push(`Thank you for your business!`);
+                return lines.join("\n");
+            },
+
+            copyReportSms() {
+                const job = this.getCurrentJob();
+                if (!job) return;
+                const text = this.buildSmsText(job);
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text)
+                        .then(() => this.showToast("Report copied for SMS!", "📋"))
+                        .catch(() => this.fallbackCopy(text));
+                } else {
+                    this.fallbackCopy(text);
+                }
+            },
+
+            fallbackCopy(text) {
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand("copy");
+                    this.showToast("Report copied for SMS!", "📋");
+                } catch (err) {
+                    this.showToast("Could not copy automatically", "⚠️");
+                }
+                document.body.removeChild(ta);
+            },
+
+            /**
+             * =====================================================================
+             * 4. VIEW RENDERING
+             * =====================================================================
+             */
+            render() {
+                const root = document.getElementById("app-root");
+                if (this.view === "home") root.innerHTML = this.renderHome();
+                else if (this.view === "new") root.innerHTML = this.renderNewJob();
+                else if (this.view === "preflight") root.innerHTML = this.renderPreflight();
+                else if (this.view === "wizard") root.innerHTML = this.renderWizard();
+                else if (this.view === "report") root.innerHTML = this.renderReport();
+            },
+
+            statusBadgeHtml(status) {
+                if (status === "Completed") {
+                    return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border bg-emerald-500/15 text-emerald-400 border-emerald-500/30">Completed</span>`;
+                }
+                if (status === "Waiting for Parts") {
+                    return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border bg-sky-500/15 text-sky-400 border-sky-500/30">Waiting for Parts</span>`;
+                }
+                return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border bg-amber-500/15 text-amber-400 border-amber-500/30">In Progress</span>`;
+            },
+
+            renderHome() {
+                const jobCards = this.jobs.length === 0
+                    ? `
+                        <div class="bg-slate-900/70 border border-slate-800 border-dashed rounded-3xl p-8 text-center mt-4">
+                            <div class="w-14 h-14 rounded-2xl bg-slate-800 text-amber-400 flex items-center justify-center mx-auto mb-4 text-2xl">🔧</div>
+                            <h3 class="text-base font-bold text-white mb-1">No saved jobs yet</h3>
+                            <p class="text-sm text-slate-400">Tap "+ New Job" to start a service or diagnostic workflow.</p>
+                        </div>
+                    `
+                    : this.jobs.map(j => `
+                        <div onclick="app.openJob('${j.id}')" class="bg-slate-900 hover:bg-slate-800/90 active:scale-[0.99] transition border border-slate-800 rounded-3xl p-4 cursor-pointer shadow-lg">
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-500">#${j.number} • ${j.createdAt}</span>
+                                    <h3 class="text-base font-bold text-white leading-snug">${this.escape(j.customer)}</h3>
+                                </div>
+                                ${this.statusBadgeHtml(j.status)}
+                            </div>
+                            <div class="text-sm text-slate-300 font-medium mb-3">
+                                ${j.machine ? this.escape(j.machine) + " • " : ""}<span class="text-amber-400">${this.escape(j.engine)}</span>
+                            </div>
+                            <div class="flex items-center justify-between pt-3 border-t border-slate-800/80">
+                                <div class="flex items-center gap-2 text-xs font-semibold text-slate-400">
+                                    <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">${j.stroke}</span>
+                                    <span class="truncate max-w-[160px]">${j.protocol}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="event.stopPropagation(); app.openJob('${j.id}', true)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+                                        Report
+                                    </button>
+                                    <button onclick="app.askDelete('${j.id}', event)" class="p-1.5 rounded-xl bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition" title="Delete">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join("");
+
+                return `
+                    <div class="animate-slide-in space-y-5">
+                        <div class="flex items-center justify-between px-1">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Saved Jobs (${this.jobs.length})</h2>
+                        </div>
+                        <div class="space-y-3">
+                            ${jobCards}
+                        </div>
+                    </div>
+                `;
+            },
+
+            renderNewJob() {
+                return `
+                    <div class="animate-slide-in">
+                        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl">
+                            <h2 class="text-xl font-extrabold text-white mb-5">Create New Job</h2>
+
+                            <form onsubmit="app.createJob(event)" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Customer Name *</label>
+                                    <input id="f-customer" type="text" required placeholder="e.g. John Smith" class="w-full px-4 py-3.5 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 text-base">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Machine</label>
+                                    <input id="f-machine" type="text" placeholder="e.g. Ariens Snowblower / Stihl MS 250" class="w-full px-4 py-3.5 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 text-base">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Engine Model *</label>
+                                    <input id="f-engine" type="text" required placeholder="e.g. Briggs Intek / Honda GCV160 / B&S 625E" class="w-full px-4 py-3.5 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 text-base">
+                                </div>
+
+                                <div class="pt-1">
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Engine Cycle</label>
+                                    <div class="grid grid-cols-2 gap-2.5">
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="stroke" value="4-stroke" checked class="peer hidden">
+                                            <div class="py-3.5 text-center rounded-2xl bg-slate-950 border border-slate-700 peer-checked:bg-amber-500 peer-checked:text-slate-950 peer-checked:border-amber-500 font-extrabold text-sm transition">4-stroke</div>
+                                        </label>
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="stroke" value="2-stroke" class="peer hidden">
+                                            <div class="py-3.5 text-center rounded-2xl bg-slate-950 border border-slate-700 peer-checked:bg-amber-500 peer-checked:text-slate-950 peer-checked:border-amber-500 font-extrabold text-sm transition">2-stroke</div>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-950 border border-slate-700 cursor-pointer">
+                                    <input id="f-elec" type="checkbox" class="w-5 h-5 rounded accent-amber-500">
+                                    <span class="text-sm font-semibold text-slate-200">Has electric start (12V battery & solenoid)</span>
+                                </label>
+
+                                <div class="pt-1">
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Protocol</label>
+                                    <div class="grid grid-cols-1 gap-2.5">
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="protocol" value="Troubleshooting" checked class="peer hidden">
+                                            <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-700 peer-checked:bg-amber-500/15 peer-checked:border-amber-500 peer-checked:text-amber-400 font-bold text-sm flex items-center justify-between transition">
+                                                <span>⚡ Troubleshooting (Guided Funnel)</span>
+                                                <span class="text-xs font-normal opacity-80">Start, run & drive</span>
+                                            </div>
+                                        </label>
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="protocol" value="Standard Service" class="peer hidden">
+                                            <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-700 peer-checked:bg-amber-500/15 peer-checked:border-amber-500 peer-checked:text-amber-400 font-bold text-sm flex items-center justify-between transition">
+                                                <span>🛠️ Standard Service</span>
+                                                <span class="text-xs font-normal opacity-80">Full tune-up</span>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="w-full mt-4 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20 transition">
+                                    Start Protocol →
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                `;
+            },
+
+            renderPreflight() {
+                const job = this.getCurrentJob();
+                const is4T = job.stroke === "4-stroke";
+                const checkText = is4T
+                    ? "STEP 0 (MANDATORY INTERLOCK): Oil level checked (Min–Max) & does NOT smell like gas. Safe to crank engine."
+                    : "STEP 0 (MANDATORY INTERLOCK): Verified fresh 2-stroke mixed fuel in tank (NOTE: Stihl 4-MIX also requires mixed fuel!).";
+
+                return `
+                    <div class="animate-slide-in space-y-4">
+                        <div class="flex items-center justify-between text-xs font-semibold text-slate-400 px-1">
+                            <span>#${job.number} • ${this.escape(job.customer)}</span>
+                            <span>${this.escape(job.engine)} (${job.stroke})</span>
+                        </div>
+
+                        <div class="bg-slate-900 border-2 border-red-500/60 rounded-3xl p-6 shadow-2xl space-y-5">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-2xl bg-red-500/20 text-red-400 flex items-center justify-center text-2xl shrink-0">
+                                    ⛔
+                                </div>
+                                <div>
+                                    <span class="text-xs font-extrabold uppercase tracking-wider text-red-400">Step 0 • Pre-Flight Interlock</span>
+                                    <h2 class="text-lg font-extrabold text-white">Pre-Start Safety Check</h2>
+                                </div>
+                            </div>
+
+                            <label class="flex items-start gap-3.5 p-4 rounded-2xl bg-slate-950 border border-slate-700 cursor-pointer">
+                                <input id="preflight-cb" type="checkbox" onchange="app.togglePreflightCheck()" class="w-6 h-6 mt-0.5 rounded accent-emerald-500 shrink-0">
+                                <span class="text-sm font-bold text-white leading-snug">${checkText}</span>
+                            </label>
+
+                            <div id="preflight-warning" class="p-3.5 rounded-2xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs font-semibold leading-relaxed">
+                                ⛔ PROTOCOL LOCKED: Never crank the engine before oil/fuel mix has been verified and checked off above.
+                            </div>
+
+                            <button id="preflight-unlock-btn" disabled onclick="app.approvePreflight()" class="w-full py-4 px-5 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-base shadow-xl shadow-emerald-500/20 opacity-40 cursor-not-allowed transition">
+                                Unlock Protocol →
+                            </button>
+                        </div>
+                    </div>
+                `;
+            },
+
+            renderWizard() {
+                const job = this.getCurrentJob();
+                const steps = this.getStepsForJob(job);
+                if (this.currentStepIndex >= steps.length) this.currentStepIndex = steps.length - 1;
+                const step = steps[this.currentStepIndex];
+                const saved = job.results[step.code] || {};
+                const progress = Math.round(((this.currentStepIndex + 1) / steps.length) * 100);
+                const trackName = this.getTrackSummary(job);
+
+                // Model-specific Gotcha alerts (shown only on exact match!)
+                const gotchas = this.getMatchingGotchas(job, step.track);
+                const gotchasHtml = gotchas.length > 0 ? `
+                    <div class="space-y-2">
+                        ${gotchas.slice(0, 2).map(g => `
+                            <div class="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-3.5 text-xs leading-relaxed">
+                                <div class="font-extrabold text-amber-400 mb-0.5 flex items-center gap-1.5">
+                                    <span>💡</span>
+                                    <span>${this.escape(g.title)}</span>
+                                </div>
+                                <div class="text-amber-100/90">${this.escape(g.text)}</div>
+                            </div>
+                        `).join("")}
+                    </div>
+                ` : "";
+
+                // Step overview drawer
+                const drawerHtml = this.drawerOpen ? `
+                    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-3 space-y-1.5 animate-slide-in">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 pb-1">Steps in current track</div>
+                        ${steps.map((s, idx) => {
+                            const st = job.results[s.code]?.status;
+                            const isCurrent = idx === this.currentStepIndex;
+                            const icon = st === "OK" ? "✓" : st === "Fixed" ? "🔧" : st === "N/A" ? "–" : "•";
+                            return `
+                                <button onclick="app.jumpToStep(${idx})" class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition ${isCurrent ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-950/60 text-slate-300 hover:bg-slate-800'}">
+                                    <span class="truncate">${idx + 1}. ${s.title}</span>
+                                    <span class="ml-2 shrink-0">${icon}</span>
+                                </button>
+                            `;
+                        }).join("")}
+                    </div>
+                ` : "";
+
+                // Decision buttons or status buttons
+                let controlsHtml = "";
+                if (step.isDecision) {
+                    controlsHtml = `
+                        <div class="space-y-2.5 pt-2">
+                            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">Select result (routes next step automatically):</p>
+                            ${step.options.map(opt => {
+                                const isSelected = job.decisions && job.decisions[step.decisionKey] === opt.value;
+                                let btnStyle = "bg-slate-800 hover:bg-slate-700 text-white border border-slate-600";
+                                if (opt.style === "emerald") btnStyle = "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow-lg shadow-emerald-500/20";
+                                if (opt.style === "amber") btnStyle = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-lg shadow-amber-500/20";
+                                return `
+                                    <button onclick="app.selectDecision('${step.decisionKey}', '${opt.value}', '${this.escape(opt.autoValue)}')" class="w-full py-4 px-4 rounded-2xl active:scale-[0.98] text-sm font-bold text-left flex items-center justify-between gap-2 transition ${btnStyle} ${isSelected ? 'ring-2 ring-white' : ''}">
+                                        <span>${opt.label}</span>
+                                        <span class="text-base shrink-0">→</span>
+                                    </button>
+                                `;
+                            }).join("")}
+                        </div>
+                    `;
+                } else {
+                    const activeStatus = saved.status || "";
+                    controlsHtml = `
+                        <div class="space-y-2.5 pt-2">
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="app.setStepStatus('OK', true)" class="py-4 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20 transition ${activeStatus === 'OK' ? 'ring-2 ring-white' : ''}">
+                                    ✓ OK
+                                </button>
+                                <button onclick="app.setStepStatus('Fixed', true)" class="py-4 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/20 transition ${activeStatus === 'Fixed' ? 'ring-2 ring-white' : ''}">
+                                    🔧 Fixed
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button onclick="app.setStepStatus('N/A', true)" class="py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition ${activeStatus === 'N/A' ? 'ring-2 ring-slate-400' : ''}">
+                                    N/A / Skip
+                                </button>
+                                <button onclick="app.finishToReport()" class="py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs transition">
+                                    🏁 Finish & Report
+                                </button>
+                            </div>
+                            ${step.allowJumpToFuel ? `
+                                <button onclick="app.jumpToFuelFromIgnition()" class="w-full py-3 px-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-bold text-xs transition">
+                                    🔀 Got spark back but still won't start? → Continue to Fuel Track
+                                </button>
+                            ` : ""}
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="animate-slide-in space-y-4">
+                        <!-- Breadcrumbs & Report shortcut -->
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <div class="font-semibold text-slate-400 truncate">
+                                <span class="text-white font-bold">#${job.number}</span> › <span class="text-amber-400">${trackName}</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button onclick="app.toggleDrawer()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">
+                                    ${this.drawerOpen ? "Close list" : "Steps"}
+                                </button>
+                                <button onclick="app.openJob('${job.id}', true)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-semibold">
+                                    Report
+                                </button>
+                            </div>
+                        </div>
+
+                        ${drawerHtml}
+
+                        <!-- Progress bar -->
+                        <div>
+                            <div class="flex justify-between text-xs font-bold text-slate-400 mb-1.5">
+                                <span>Step ${this.currentStepIndex + 1} of ${steps.length}</span>
+                                <span>${progress}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+                            </div>
+                        </div>
+
+                        ${gotchasHtml}
+
+                        <!-- Main step card -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-400 text-xs font-extrabold uppercase tracking-wider">
+                                    ${step.track}
+                                </span>
+                                ${saved.status ? `<span class="text-xs font-bold text-emerald-400">Status: ${saved.status}</span>` : ""}
+                            </div>
+
+                            <div>
+                                <h2 class="text-xl font-extrabold text-white mb-2">${step.title}</h2>
+                                <p class="text-sm text-slate-300 leading-relaxed">${step.desc}</p>
+                            </div>
+
+                            <div class="space-y-3 pt-1">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Reading / Result</label>
+                                    <input id="w-value" type="text" value="${this.escape(saved.value || '')}" placeholder="${step.placeholder}" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Notes (Optional)</label>
+                                    <input id="w-note" type="text" value="${this.escape(saved.note || '')}" placeholder="Replaced part, condition, comment..." class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 text-sm">
+                                </div>
+                            </div>
+
+                            ${controlsHtml}
+                        </div>
+
+                        <!-- Previous / Next navigation -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <button onclick="app.prevStep()" ${this.currentStepIndex === 0 ? "disabled" : ""} class="py-3.5 rounded-2xl border border-slate-800 text-slate-300 hover:text-white font-semibold text-sm transition ${this.currentStepIndex === 0 ? 'opacity-30 cursor-not-allowed' : ''}">
+                                ← Previous
+                            </button>
+                            <button onclick="app.nextStep()" class="py-3.5 rounded-2xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold text-sm transition">
+                                ${this.currentStepIndex === steps.length - 1 ? "Open Report →" : "Next Step →"}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            },
+
+            renderReport() {
+                const job = this.getCurrentJob();
+                const steps = this.getStepsForJob(job);
+                const trackName = this.getTrackSummary(job);
+
+                const completedRows = steps
+                    .filter(s => job.results[s.code] && ["OK", "Fixed", "Logged"].includes(job.results[s.code].status))
+                    .map(s => {
+                        const r = job.results[s.code];
+                        const badge = r.status === "Fixed"
+                            ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs font-bold">Fixed</span>`
+                            : r.status === "Logged"
+                                ? `<span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 text-xs font-bold">Logged</span>`
+                                : `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold">OK</span>`;
+                        return `
+                            <div class="py-3 flex items-start justify-between gap-3">
+                                <div>
+                                    <div class="font-bold text-slate-900 text-sm">${this.escape(s.title)}</div>
+                                    ${r.value ? `<div class="text-xs font-semibold text-slate-700 mt-0.5">Reading: ${this.escape(r.value)}</div>` : ""}
+                                    ${r.note ? `<div class="text-xs text-slate-500 mt-0.5">${this.escape(r.note)}</div>` : ""}
+                                </div>
+                                <div class="shrink-0">${badge}</div>
+                            </div>
+                        `;
+                    }).join("");
+
+                return `
+                    <div class="animate-slide-in space-y-4">
+                        <!-- Status selector & Edit (hidden on print) -->
+                        <div class="no-print flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-2xl p-3">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                ${["In Progress", "Waiting for Parts", "Completed"].map(st => `
+                                    <button onclick="app.updateJobStatus('${st}')" class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition ${job.status === st ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400 hover:text-white'}">
+                                        ${st}
+                                    </button>
+                                `).join("")}
+                            </div>
+                            <button onclick="app.editFromReport()" class="text-xs font-bold text-amber-400 hover:text-amber-300 px-2 shrink-0">
+                                ✎ Edit
+                            </button>
+                        </div>
+
+                        <!-- Light, print & PDF-ready customer report -->
+                        <div id="report-card" class="bg-white text-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200">
+                            <div class="flex items-start justify-between border-b border-slate-200 pb-4 mb-4">
+                                <div>
+                                    <span class="text-[11px] font-extrabold uppercase tracking-widest text-amber-600">Service Report</span>
+                                    <h2 class="text-2xl font-extrabold text-slate-900 leading-tight">Work Order #${job.number}</h2>
+                                    <p class="text-xs text-slate-500 mt-0.5">${job.createdAt}</p>
+                                </div>
+                                <div class="px-3 py-1 rounded-full text-xs font-bold ${job.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : job.status === 'Waiting for Parts' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">
+                                    ${job.status}
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 bg-slate-50 rounded-2xl p-3.5 mb-5 text-xs">
+                                <div>
+                                    <span class="text-slate-400 font-semibold block">Customer</span>
+                                    <span class="font-bold text-slate-900 text-sm">${this.escape(job.customer)}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 font-semibold block">Protocol</span>
+                                    <span class="font-bold text-slate-900 text-sm">${job.protocol}</span>
+                                </div>
+                                <div class="col-span-2 pt-1.5 border-t border-slate-200/70">
+                                    <span class="text-slate-400 font-semibold block">Machine & Engine</span>
+                                    <span class="font-bold text-slate-900 text-sm">
+                                        ${job.machine ? this.escape(job.machine) + " – " : ""}${this.escape(job.engine)} (${job.stroke}${job.elecStart ? ", Electric Start" : ""})
+                                    </span>
+                                </div>
+                                ${job.protocol !== "Standard Service" ? `
+                                    <div class="col-span-2 pt-1.5 border-t border-slate-200/70">
+                                        <span class="text-slate-400 font-semibold block">Diagnostic Track</span>
+                                        <span class="font-bold text-amber-700 text-sm">${trackName}</span>
+                                    </div>
+                                ` : ""}
+                            </div>
+
+                            <!-- Pre-flight receipt -->
+                            <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-3 py-2.5 mb-4 text-xs font-semibold">
+                                <span class="text-emerald-600 font-bold">✓</span>
+                                <span>Safety check verified: ${job.stroke === "4-stroke" ? "Oil level checked before starting" : "2-stroke fuel mix verified before starting"}</span>
+                            </div>
+
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1">Completed Checks & Repairs</h3>
+                            <div class="divide-y divide-slate-200">
+                                ${completedRows || `<p class="text-sm text-slate-500 italic py-4">No steps have been marked as OK or Fixed yet.</p>`}
+                            </div>
+
+                            <div class="mt-6 pt-4 border-t border-slate-200 text-center text-xs text-slate-400">
+                                Performed with SmallEnginePro • Thank you for your business!
+                            </div>
+                        </div>
+
+                        <!-- Export buttons (hidden on print) -->
+                        <div class="no-print space-y-2.5 pt-1">
+                            <button onclick="app.copyReportSms()" class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20 transition">
+                                📋 Copy for SMS / Text
+                            </button>
+                            <button onclick="app.shareReportImage()" class="w-full py-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/20 transition">
+                                🖼️ Save / Share as Image (PNG)
+                            </button>
+                        </div>
+                    </div>
+                `;
+            },
+
+            escape(str) {
+                if (!str) return "";
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+        };
+
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
